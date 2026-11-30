@@ -11,6 +11,14 @@ class VADTrainingLauncherTests(unittest.TestCase):
         self.assertIn("--no-validate", launcher)
         self.assertIn('"$vad_root/tools/train.py"', launcher)
 
+    def test_preloads_distutils_version_for_legacy_torch_tensorboard(self):
+        launcher = (ROOT / "scripts/hpc/vad_train_adapter.sbatch").read_text()
+        entrypoint = (ROOT / "scripts/hpc/vad_train_entrypoint.py").read_text()
+
+        self.assertIn('"$train_entrypoint" "$vad_root/tools/train.py"', launcher)
+        self.assertIn("import distutils.version", entrypoint)
+        self.assertIn('runpy.run_path(train_script, run_name="__main__")', entrypoint)
+
 
 if __name__ == "__main__":
     unittest.main()
