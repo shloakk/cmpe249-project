@@ -48,6 +48,18 @@ Preserve a failed prefix and its installation logs. After inspection, pass
 `RESUME_VAD_ENV=1` inside the CPU allocation to resume a partial installation;
 do not delete the environment or start concurrent installers.
 
+The installer builds `pycocotools==2.0.6` without isolation using NumPy 1.19.5
+and the explicitly selected build tool Cython 0.29.36. Its unrestricted isolated
+build failed on the cluster; this build-tool pin is recorded in the package
+freeze and does not change the required runtime versions.
+
+An inspected partial installation can reuse a completed private CUDA SIF by
+exporting both `VAD_BUILD_IMAGE` (absolute path inside `EXPERIMENT_ROOT`) and
+`VAD_BUILD_IMAGE_SHA256` (the digest recorded in the earlier `image.sha256`).
+The file's checksum and container toolchain are verified again. The existing
+image and all failed build attempts are preserved; every resume creates a new
+build directory and log.
+
 The CPU installation's package check does not establish GPU compatibility.
 The existing GPU validation job must still pass actual CUDA execution, MMCV
 ops, the VAD plugin, pinned package versions, and dependency consistency with

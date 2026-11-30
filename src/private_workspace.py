@@ -1,8 +1,10 @@
 """Validate a teammate's private HPC workspace without creating any files."""
 import argparse
+import hashlib
 import os
 from pathlib import Path
 import pwd
+import re
 import sys
 
 
@@ -50,12 +52,41 @@ def validate_private_workspace(repository, env=None):
     return artifact
 
 
+def validate_build_image(artifact, env=None):
+    """Validate an explicitly reused private SIF against its recorded checksum."""
+    env = os.environ if env is None else env
+    image = env.get('VAD_BUILD_IMAGE', '')
+    expected = env.get('VAD_BUILD_IMAGE_SHA256', '')
+    if not image and not expected:
+        return None
+    if not image or not expected:
+        raise ValueError('VAD_BUILD_IMAGE and VAD_BUILD_IMAGE_SHA256 must be supplied together')
+    if not re.fullmatch(r'[0-9a-fA-F]{64}', expected):
+        raise ValueError('VAD_BUILD_IMAGE_SHA256 must be a 64-character SHA256 digest')
+    image = Path(image)
+    if not image.is_absolute():
+        raise ValueError('VAD_BUILD_IMAGE must be absolute')
+    image = image.resolve(strict=True)
+    if artifact.resolve(strict=True) not in image.parents or not image.is_file():
+        raise ValueError('VAD_BUILD_IMAGE must be a regular file inside EXPERIMENT_ROOT')
+    digest = hashlib.sha256()
+    with image.open('rb') as stream:
+        for chunk in iter(lambda: stream.read(4 * 1024 * 1024), b''):
+            digest.update(chunk)
+    if digest.hexdigest() != expected.lower():
+        raise ValueError('VAD_BUILD_IMAGE checksum mismatch; preserve the file for inspection')
+    return image
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repository', type=Path, default=Path.cwd())
+    parser.add_argument('--build-image', action='store_true',
+                        help='Print a verified reusable image path, or an empty line if unset')
     args = parser.parse_args()
     try:
-        print(validate_private_workspace(args.repository))
+        artifact = validate_private_workspace(args.repository)
+        print((validate_build_image(artifact) or '') if args.build_image else artifact)
     except (KeyError, OSError, ValueError) as error:
         print(f'Private workspace error: {error}', file=sys.stderr)
         return 2

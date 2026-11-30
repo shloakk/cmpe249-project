@@ -158,14 +158,19 @@ PYTHON
 "$python_bin" -m src.upstream --root "$upstream" --verify-only vad
 "$python_bin" -m src.upstream --root "$upstream" mmdetection3d
 
-# Pull the published image without modifying its filesystem. Each invocation
-# gets a new destination; failed pulls and earlier images are never overwritten.
-image="$attempt/cuda-11.1.1-cudnn8-devel-ubuntu20.04.sif"
-printf 'Pulling unmodified NVIDIA CUDA 11.1.1 cuDNN8 Ubuntu20.04 development image\n'
-apptainer pull "$image.partial" docker://nvidia/cuda:11.1.1-cudnn8-devel-ubuntu20.04
-[[ ! -e "$image" && ! -L "$image" ]]
-mv -T --no-clobber "$image.partial" "$image"
-[[ ! -e "$image.partial" ]]
+# Reuse only an explicitly selected private image with its recorded SHA256.
+# Fresh pulls have new destinations; no previous image or attempt is replaced.
+image=$("$python_bin" -m src.private_workspace --build-image)
+if [[ -n "$image" ]]; then
+  printf 'Reusing checksum-verified build image: %s\n' "$image"
+else
+  image="$attempt/cuda-11.1.1-cudnn8-devel-ubuntu20.04.sif"
+  printf 'Pulling unmodified NVIDIA CUDA 11.1.1 cuDNN8 Ubuntu20.04 development image\n'
+  apptainer pull "$image.partial" docker://nvidia/cuda:11.1.1-cudnn8-devel-ubuntu20.04
+  [[ ! -e "$image" && ! -L "$image" ]]
+  mv -T --no-clobber "$image.partial" "$image"
+  [[ ! -e "$image.partial" ]]
+fi
 sha256sum "$image" | tee "$attempt/image.sha256"
 apptainer inspect --json "$image" > "$attempt/image-inspect.json"
 
@@ -209,6 +214,11 @@ pip_install --only-binary=numpy,numba,llvmlite \
   numpy==1.19.5 numba==0.48.0 llvmlite==0.31.0
 pip_install --only-binary=mmcv-full mmcv-full==1.4.0 \
   -f https://download.openmmlab.com/mmcv/dist/cu111/torch1.9.0/index.html
+# pycocotools 2.0.6's isolated build permits a newer, incompatible toolchain.
+# This is an explicit build-tool pin, not a change to the released runtime pins.
+# Use the installed NumPy 1.19.5 headers rather than isolated build dependencies.
+pip_install --only-binary=Cython Cython==0.29.36
+pip_install --no-build-isolation pycocotools==2.0.6
 pip_install mmdet==2.14.0 mmsegmentation==0.14.1 timm==0.6.12 nuscenes-devkit==1.1.9
 # Install the pinned project's actual dependency declarations. They include
 # networkx<2.3 and trimesh==2.35.39, which are easy to miss in a manual rebuild.
