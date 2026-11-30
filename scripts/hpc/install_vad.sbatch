@@ -1,5 +1,5 @@
 #!/bin/bash -l
-#SBATCH --job-name=c3-vad-install
+#SBATCH --job-name=vad-install
 #SBATCH --partition=cpuqs
 #SBATCH --account=coe
 #SBATCH --qos=normal
@@ -9,19 +9,20 @@
 #SBATCH --mem=32G
 #SBATCH --time=02:00:00
 #SBATCH --export=ALL
-#SBATCH --chdir=/data/cmpe249-fa26/students/018189938/cmpe249-project
-#SBATCH --output=/data/cmpe249-fa26/students/018189938/cmpe249-senna/logs/vad-install-%j.out
-#SBATCH --error=/data/cmpe249-fa26/students/018189938/cmpe249-senna/logs/vad-install-%j.err
 
-# Shloak's Phase 4 CPU installation only. Does not submit GPU or training jobs.
+# Phase 4 CPU installation only. Does not submit GPU or training jobs.
+# Prefer submit_vad_install.sh, which supplies private paths before submission.
 set -euo pipefail
 : "${SLURM_JOB_ID:?Submit this launcher through sbatch}"
-cd /data/cmpe249-fa26/students/018189938/cmpe249-project
+cd "${SLURM_SUBMIT_DIR:?Submit from your private project repository}"
 set -a
 source .env
 set +a
-[[ "$EXPERIMENT_ROOT" == /data/cmpe249-fa26/students/018189938/cmpe249-senna ]]
-printf '%s\n' "$SLURM_JOB_ID" > "$EXPERIMENT_ROOT/logs/vad-install-$SLURM_JOB_ID.jobid"
+export PYTHONDONTWRITEBYTECODE=1
+artifact=$("${HOST_PYTHON:-python3}" -m src.private_workspace)
+mkdir -p "$artifact/logs"
+exec >> "$artifact/logs/vad-install-$SLURM_JOB_ID.out" 2>> "$artifact/logs/vad-install-$SLURM_JOB_ID.err"
+printf '%s\n' "$SLURM_JOB_ID" > "$artifact/logs/vad-install-$SLURM_JOB_ID.runtime.jobid"
 printf 'INSTALL_JOB=%s\n' "$SLURM_JOB_ID"
 module load miniconda3/3
 exec bash scripts/environments/setup_vad.sh

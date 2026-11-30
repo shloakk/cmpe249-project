@@ -36,7 +36,7 @@ The installer stores packages, source checkouts, and caches under
 Conda module before invoking it, and keep any required HTTP proxy exports in
 the submitting shell or ignored `.env` file. Do not build on the login node.
 
-The C3 installer was reconstructed from the documented package pins and the
+The installer was reconstructed from the documented package pins and the
 container recipe because the original installation script was not included in
 the handoff repository. It is a candidate reconstruction, not evidence that
 Parth's environment has been reproduced exactly. It uses an unmodified CUDA
@@ -52,4 +52,29 @@ The CPU installation's package check does not establish GPU compatibility.
 The existing GPU validation job must still pass actual CUDA execution, MMCV
 ops, the VAD plugin, pinned package versions, and dependency consistency with
 `VAD_IMPORTS_OK` before preparing any adapter configuration. The shared Senna
-audit file is needed for configuration preparation, not environment setup.
+training-split audit file is needed for configuration preparation, not
+environment setup. Adapter configuration must also await the cache-aligned
+training annotation published by the team lead. Real-prediction evaluation
+requires the team's training-derived fixed fallback.
+
+Each teammate can use the installer with their own ignored `.env`. It derives
+the account name from the OS identity and requires the repository and artifact
+root to be inside `COURSE_ROOT/students/<account>`, owned by that account.
+`COURSE_ROOT` defaults to `/data/cmpe249-fa26`; `/fs/atipa/data` aliases are
+resolved before validation. If `USER_ROOT` is set, it must match that account's
+root. Copying a teammate's paths is rejected before artifact creation. Neither
+the installer nor the launcher selects or changes the experimental condition.
+
+After preparing your private workspace and exporting any required proxy in the
+current HPC shell, submit the CPU installation with:
+
+```bash
+bash scripts/hpc/submit_vad_install.sh
+```
+
+The submitter records the job ID and directs Slurm output to
+`$EXPERIMENT_ROOT/logs/vad-install-<job-id>.out` and `.err`. It stops if an
+installation job is already pending or running. Inspect failed logs before
+resuming. The package pins, source revisions, and separate GPU validation gate
+are identical for C1, C2, and C3. This installer is still awaiting end-to-end HPC
+and GPU validation; successful local checks alone do not establish readiness.

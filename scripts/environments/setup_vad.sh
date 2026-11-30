@@ -24,30 +24,8 @@ export PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1
 unset PYTHONPATH PYTHONHOME
 python_bin=${HOST_PYTHON:-python3}
 
-# Resolve the /data and /fs/atipa aliases before any filesystem mutation.
-# This installer is scoped to Shloak's explicitly authorized private workspace.
-artifact=$("$python_bin" - "$repo" <<'PYTHON'
-import os
-from pathlib import Path
-import sys
-root = Path('/data/cmpe249-fa26/students/018189938').resolve(strict=True)
-repo = Path(sys.argv[1]).resolve(strict=True)
-artifact = Path(os.environ['EXPERIMENT_ROOT']).resolve(strict=True)
-for name, path in [('repository', repo), ('EXPERIMENT_ROOT', artifact)]:
-    if root not in path.parents:
-        raise SystemExit(f'{name} must be strictly inside the authorized private root')
-for suffix in ['logs', 'tmp', 'caches', 'environments', 'upstream',
-               'caches/pip', 'caches/conda-pkgs', 'caches/apptainer',
-               'caches/xdg-cache', 'caches/xdg-config', 'caches/xdg-data',
-               'caches/apptainer-config', 'caches/conda-envs',
-               'environments/vad', 'upstream/vad', 'upstream/mmdetection3d',
-               'logs/.vad-setup.lock']:
-    target = (artifact / suffix).resolve()
-    if artifact not in target.parents:
-        raise SystemExit(f'Writable path escapes EXPERIMENT_ROOT: {suffix}')
-print(artifact)
-PYTHON
-)
+# Resolve aliases and bind the workspace to the actual OS account before writes.
+artifact=$("$python_bin" -m src.private_workspace)
 export EXPERIMENT_ROOT="$artifact"
 "$python_bin" -m src.config
 mkdir -p "$artifact/logs"
