@@ -138,7 +138,7 @@ PYTHON
   "$prefix/bin/python" -m pip freeze --all
 fi
 
-# Each HEAD has a finite timeout. Exceptions are summarized without printing
+# Each request has a finite timeout. Exceptions are summarized without printing
 # their text, because urllib/proxy errors may contain private URLs.
 "$python_bin" - <<'PYTHON'
 import concurrent.futures
@@ -157,8 +157,11 @@ endpoints = {
 }
 def check(item):
     name, (url, accepted) = item
+    # Docker's token endpoint supports GET and can reject HEAD with HTTP 405.
+    # Check the status only; never read or print the returned bearer token.
+    method = 'GET' if name == 'docker-auth' else 'HEAD'
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, method='HEAD'), timeout=15) as result:
+        with urllib.request.urlopen(urllib.request.Request(url, method=method), timeout=15) as result:
             status = result.status
     except urllib.error.HTTPError as error:
         status = error.code
